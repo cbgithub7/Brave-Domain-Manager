@@ -1,6 +1,6 @@
 import type { HistoryStatus } from './history-types'
 
-export const HOSTS_BLOCK_ADDRESS = '0.0.0.0'
+export const DEFAULT_HOSTS_ADDRESS = '127.0.0.1'
 
 export const DEFAULT_WINDOWS_HOSTS_PATH = 'C:\\Windows\\System32\\drivers\\etc\\hosts'
 

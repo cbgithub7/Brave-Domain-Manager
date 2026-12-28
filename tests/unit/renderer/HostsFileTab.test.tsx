@@ -79,10 +79,12 @@ describe('HostsFileTab', () => {
     renderHostsTab()
     await waitFor(() => expect(screen.getByText('ads.example.com')).toBeInTheDocument())
     expect(screen.getByText('localhost')).toBeInTheDocument()
+    expect(screen.getByText('0.0.0.0')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('127.0.0.1')).toBeInTheDocument()
     expect(screen.getByText('C:\\Windows\\System32\\drivers\\etc\\hosts')).toBeInTheDocument()
   })
 
-  it('adds a domain through hosts.add and refetches', async () => {
+  it('adds a domain through hosts.add with the default home IP and refetches', async () => {
     const user = userEvent.setup()
     renderHostsTab()
     await waitFor(() => expect(screen.getByText('ads.example.com')).toBeInTheDocument())
@@ -90,7 +92,7 @@ describe('HostsFileTab', () => {
     await user.type(screen.getByPlaceholderText('example.com'), 'new-domain.com')
     await user.click(screen.getByRole('button', { name: 'Add domain' }))
 
-    await waitFor(() => expect(window.api.hosts.add).toHaveBeenCalledWith(['new-domain.com']))
+    await waitFor(() => expect(window.api.hosts.add).toHaveBeenCalledWith('new-domain.com', '127.0.0.1'))
     expect(window.api.hosts.list).toHaveBeenCalledTimes(2)
   })
 
@@ -106,7 +108,7 @@ describe('HostsFileTab', () => {
     await user.type(editField, 'safe.example.com')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(window.api.hosts.update).toHaveBeenCalledWith('2:0', 'safe.example.com'))
+    await waitFor(() => expect(window.api.hosts.update).toHaveBeenCalledWith('2:0', 'safe.example.com', '0.0.0.0'))
   })
 
   it('does not allow editing or removing a protected localhost entry', async () => {

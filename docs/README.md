@@ -113,9 +113,10 @@ registry blocklist and shows the current mappings in
 `C:\Windows\System32\drivers\etc\hosts`.
 
 - The list includes mappings already in the file, including `localhost`.
-- **Add domain** appends `0.0.0.0 <domain>`.
-- **Edit** updates an existing domain on the same line, keeping the address
-  and any inline comment.
+- **Add domain** writes `<ip> <domain>`, for example `127.0.0.1 example.com`.
+  The IP field defaults to `127.0.0.1` and can be changed.
+- **Edit** updates an existing IP and domain on the same line, keeping any
+  inline comment.
 - **Remove** deletes that hostname only. Comments, `localhost`, and unrelated
   lines are preserved. Protected loopback names cannot be edited or removed.
 - Saving an add, edit, or remove requests UAC, matching registry writes. Listing

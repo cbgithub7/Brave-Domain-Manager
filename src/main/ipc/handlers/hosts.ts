@@ -11,13 +11,15 @@ export function registerHostsHandlers(hostsService: HostsService): void {
 
   ipcMain.handle(
     IPC.hosts.add,
-    wrapHandler((_event: Electron.IpcMainInvokeEvent, domains: string[]) => hostsService.addDomains(domains))
+    wrapHandler((_event: Electron.IpcMainInvokeEvent, domain: string, address: string) =>
+      hostsService.addDomain(domain, address)
+    )
   )
 
   ipcMain.handle(
     IPC.hosts.update,
-    wrapHandler((_event: Electron.IpcMainInvokeEvent, id: string, domain: string) =>
-      hostsService.updateDomain(id, domain)
+    wrapHandler((_event: Electron.IpcMainInvokeEvent, id: string, domain: string, address: string) =>
+      hostsService.updateDomain(id, domain, address)
     )
   )
 

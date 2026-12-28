@@ -42,19 +42,21 @@ describe('hosts file parse/serialize', () => {
 })
 
 describe('hosts file mutations', () => {
-  it('adds a new 0.0.0.0 mapping without rewriting existing lines', () => {
-    const next = serializeHostsFile(addHostsMapping(parseHostsFile(SAMPLE), 'blocked.test'))
+  it('adds a new <ip> <domain> mapping without rewriting existing lines', () => {
+    const next = serializeHostsFile(addHostsMapping(parseHostsFile(SAMPLE), 'blocked.test', '127.0.0.1'))
     expect(next).toContain('# Copyright Microsoft')
     expect(next).toContain('127.0.0.1       localhost')
     expect(next).toContain('0.0.0.0 ads.example.com # tracker')
-    expect(next).toContain('0.0.0.0 blocked.test')
+    expect(next).toContain('127.0.0.1 blocked.test')
   })
 
-  it('updates an existing hostname in place and keeps the address and comment', () => {
+  it('updates an existing hostname and IP in place and keeps the comment', () => {
     const model = parseHostsFile(SAMPLE)
     const entry = listHostsEntries(model).find((item) => item.hostname === 'ads.example.com')!
-    const next = serializeHostsFile(updateHostsMapping(model, entry.lineIndex, entry.hostnameIndex, 'safe.example.com'))
-    expect(next).toContain('0.0.0.0 safe.example.com # tracker')
+    const next = serializeHostsFile(
+      updateHostsMapping(model, entry.lineIndex, entry.hostnameIndex, 'safe.example.com', '127.0.0.1')
+    )
+    expect(next).toContain('127.0.0.1 safe.example.com # tracker')
     expect(next).not.toContain('ads.example.com')
     expect(next).toContain('127.0.0.1       localhost')
   })
@@ -70,9 +72,9 @@ describe('hosts file mutations', () => {
   it('refuses to edit or remove localhost', () => {
     const model = parseHostsFile(SAMPLE)
     const localhost = listHostsEntries(model).find((item) => item.hostname === 'localhost')!
-    expect(() => updateHostsMapping(model, localhost.lineIndex, localhost.hostnameIndex, 'example.com')).toThrow(
-      /protected/
-    )
+    expect(() =>
+      updateHostsMapping(model, localhost.lineIndex, localhost.hostnameIndex, 'example.com', '127.0.0.1')
+    ).toThrow(/protected/)
     expect(() => removeHostsMapping(model, localhost.lineIndex, localhost.hostnameIndex)).toThrow(/protected/)
   })
 })

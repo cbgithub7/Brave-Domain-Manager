@@ -28,6 +28,10 @@
 .toolbar .addField {
   width: 220px;
 }
+.toolbar .ipField,
+.ipField {
+  width: 140px;
+}
 .toolbar .searchField {
   flex: 1;
 }

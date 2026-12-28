@@ -1,8 +1,10 @@
 import Fuse from 'fuse.js'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { HostsEntry } from '@shared/hosts-types'
-import { HOSTS_BLOCK_ADDRESS } from '@shared/hosts-types'
+import { DEFAULT_HOSTS_ADDRESS } from '@shared/hosts-types'
 import type { HistoryStatus } from '@shared/history-types'
+import { validateDomain } from '@shared/domainValidation'
+import { validateIp } from '@shared/ipValidation'
 import { Button } from '../../components/Button'
 import { TextField } from '../../components/TextField'
 import { useFeedbackLog } from '../feedback/FeedbackLogContext'
@@ -20,10 +22,12 @@ export function HostsFileTab({ refreshSignal, onMutated }: HostsFileTabProps): J
   const [hostsPath, setHostsPath] = useState<string>('')
   const [error, setError] = useState<string | null>(null)
   const [newDomain, setNewDomain] = useState('')
+  const [newAddress, setNewAddress] = useState(DEFAULT_HOSTS_ADDRESS)
   const [searchQuery, setSearchQuery] = useState('')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [editValue, setEditValue] = useState('')
+  const [editDomain, setEditDomain] = useState('')
+  const [editAddress, setEditAddress] = useState(DEFAULT_HOSTS_ADDRESS)
   const [busy, setBusy] = useState(false)
   const feedback = useFeedbackLog()
 
@@ -55,11 +59,25 @@ export function HostsFileTab({ refreshSignal, onMutated }: HostsFileTabProps): J
 
   const handleAdd = async (): Promise<void> => {
     const domain = newDomain.trim()
+    const address = newAddress.trim()
     if (!domain) return
+
+    const ip = validateIp(address)
+    if (!ip.valid) {
+      setError(ip.reason)
+      feedback.push('error', ip.reason)
+      return
+    }
+    const domainCheck = validateDomain(domain)
+    if (!domainCheck.valid) {
+      setError(domainCheck.reason)
+      feedback.push('warn', domainCheck.reason)
+      return
+    }
 
     setBusy(true)
     setError(null)
-    const result = await window.api.hosts.add([domain])
+    const result = await window.api.hosts.add(domain, ip.cleaned)
     setBusy(false)
 
     if (result.ok) {
@@ -70,7 +88,7 @@ export function HostsFileTab({ refreshSignal, onMutated }: HostsFileTabProps): J
       }
       if (result.data.added.length > 0) {
         setNewDomain('')
-        feedback.push('success', `Added ${result.data.added[0].hostname} to the hosts file.`)
+        feedback.push('success', `Added ${result.data.added[0].address} ${result.data.added[0].hostname} to the hosts file.`)
       }
       onMutated?.(result.data.history)
       await refresh()
@@ -113,22 +131,34 @@ export function HostsFileTab({ refreshSignal, onMutated }: HostsFileTabProps): J
 
   const startEdit = (entry: HostsEntry): void => {
     setEditingId(entry.id)
-    setEditValue(entry.hostname)
+    setEditDomain(entry.hostname)
+    setEditAddress(entry.address)
     setError(null)
   }
 
   const handleSaveEdit = async (): Promise<void> => {
     if (!editingId) return
-    const domain = editValue.trim()
+    const domain = editDomain.trim()
+    const address = editAddress.trim()
     if (!domain) return
+
+    const ip = validateIp(address)
+    if (!ip.valid) {
+      setError(ip.reason)
+      feedback.push('error', ip.reason)
+      return
+    }
 
     setBusy(true)
     setError(null)
-    const result = await window.api.hosts.update(editingId, domain)
+    const result = await window.api.hosts.update(editingId, domain, ip.cleaned)
     setBusy(false)
 
     if (result.ok) {
-      feedback.push('success', `Updated hosts entry to ${result.data.updated.hostname}.`)
+      feedback.push(
+        'success',
+        `Updated hosts entry to ${result.data.updated.address} ${result.data.updated.hostname}.`
+      )
       setEditingId(null)
       onMutated?.(result.data.history)
       await refresh()
@@ -158,9 +188,9 @@ export function HostsFileTab({ refreshSignal, onMutated }: HostsFileTabProps): J
               (<span className={styles.path}>{hostsPath}</span>)
             </>
           ) : null}
-          . New blocks are written as <span className={styles.mono}>{HOSTS_BLOCK_ADDRESS}</span>. Comments,
-          localhost, and unrelated lines are preserved. Saving an add, edit, or remove asks for
-          administrator approval.
+          . New lines are written as <span className={styles.mono}>&lt;ip&gt; &lt;domain&gt;</span>, with the
+          IP defaulting to <span className={styles.mono}>{DEFAULT_HOSTS_ADDRESS}</span>. Comments, localhost,
+          and unrelated lines are preserved. Saving an add, edit, or remove asks for administrator approval.
         </p>
       </div>
 
@@ -171,6 +201,18 @@ export function HostsFileTab({ refreshSignal, onMutated }: HostsFileTabProps): J
           onChange={(event) => setSearchQuery(event.target.value)}
           placeholder="Search hosts entries…"
           title="Fuzzy search the hosts file entries"
+        />
+        <TextField
+          className={styles.ipField}
+          mono
+          value={newAddress}
+          onChange={(event) => setNewAddress(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') handleAdd()
+          }}
+          placeholder={DEFAULT_HOSTS_ADDRESS}
+          disabled={busy}
+          title="IP address to place ahead of the domain"
         />
         <TextField
           className={styles.addField}
@@ -184,7 +226,12 @@ export function HostsFileTab({ refreshSignal, onMutated }: HostsFileTabProps): J
           disabled={busy}
           title="Enter a domain to add to the hosts file"
         />
-        <Button variant="primary" onClick={handleAdd} disabled={busy || !newDomain.trim()} title="Add this domain">
+        <Button
+          variant="primary"
+          onClick={handleAdd}
+          disabled={busy || !newDomain.trim() || !newAddress.trim()}
+          title="Add this IP and domain"
+        >
           Add domain
         </Button>
       </div>
@@ -217,12 +264,23 @@ export function HostsFileTab({ refreshSignal, onMutated }: HostsFileTabProps): J
               <li key={entry.id} className={styles.row}>
                 {editingId === entry.id ? (
                   <div className={styles.editRow}>
-                    <span className={styles.address}>{entry.address}</span>
+                    <TextField
+                      className={styles.ipField}
+                      mono
+                      value={editAddress}
+                      onChange={(event) => setEditAddress(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') handleSaveEdit()
+                        if (event.key === 'Escape') setEditingId(null)
+                      }}
+                      disabled={busy}
+                      title="Edit this hosts IP"
+                    />
                     <TextField
                       className={styles.editField}
                       mono
-                      value={editValue}
-                      onChange={(event) => setEditValue(event.target.value)}
+                      value={editDomain}
+                      onChange={(event) => setEditDomain(event.target.value)}
                       onKeyDown={(event) => {
                         if (event.key === 'Enter') handleSaveEdit()
                         if (event.key === 'Escape') setEditingId(null)
@@ -231,7 +289,11 @@ export function HostsFileTab({ refreshSignal, onMutated }: HostsFileTabProps): J
                       title="Edit this hosts domain"
                       autoFocus
                     />
-                    <Button variant="primary" onClick={handleSaveEdit} disabled={busy || !editValue.trim()}>
+                    <Button
+                      variant="primary"
+                      onClick={handleSaveEdit}
+                      disabled={busy || !editDomain.trim() || !editAddress.trim()}
+                    >
                       Save
                     </Button>
                     <Button onClick={() => setEditingId(null)} disabled={busy}>

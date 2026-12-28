@@ -41,9 +41,10 @@ const api = {
   },
   hosts: {
     list: (): Promise<IpcResult<HostsListResult>> => ipcRenderer.invoke(IPC.hosts.list),
-    add: (domains: string[]): Promise<IpcResult<AddHostsResult>> => ipcRenderer.invoke(IPC.hosts.add, domains),
-    update: (id: string, domain: string): Promise<IpcResult<UpdateHostsResult>> =>
-      ipcRenderer.invoke(IPC.hosts.update, id, domain),
+    add: (domain: string, address: string): Promise<IpcResult<AddHostsResult>> =>
+      ipcRenderer.invoke(IPC.hosts.add, domain, address),
+    update: (id: string, domain: string, address: string): Promise<IpcResult<UpdateHostsResult>> =>
+      ipcRenderer.invoke(IPC.hosts.update, id, domain, address),
     remove: (ids: string[]): Promise<IpcResult<RemoveHostsResult>> => ipcRenderer.invoke(IPC.hosts.remove, ids)
   },
   history: {

@@ -1,4 +1,4 @@
-import { HOSTS_BLOCK_ADDRESS, type HostsEntry } from './hosts-types'
+import type { HostsEntry } from './hosts-types'
 
 const PROTECTED_HOSTNAMES = new Set([
   'localhost',
@@ -108,8 +108,8 @@ export function findHostname(
   return null
 }
 
-export function addHostsMapping(model: HostsFileModel, hostname: string): HostsFileModel {
-  const mapping = parseHostsLine(`${HOSTS_BLOCK_ADDRESS} ${hostname}`)
+export function addHostsMapping(model: HostsFileModel, hostname: string, address: string): HostsFileModel {
+  const mapping = parseHostsLine(`${address} ${hostname}`)
   return { ...model, trailingNewline: true, lines: [...model.lines, mapping] }
 }
 
@@ -117,7 +117,8 @@ export function updateHostsMapping(
   model: HostsFileModel,
   lineIndex: number,
   hostnameIndex: number,
-  nextHostname: string
+  nextHostname: string,
+  nextAddress: string
 ): HostsFileModel {
   const line = model.lines[lineIndex]
   if (!line || line.kind !== 'mapping') {
@@ -131,10 +132,17 @@ export function updateHostsMapping(
     throw new Error(`"${token.hostname}" is a protected hosts entry and cannot be edited.`)
   }
 
+  // A shared line keeps one address. If this hostname is moving to a different
+  // IP, split it onto its own `<ip> <domain>` line and leave the siblings.
+  if (line.hostnames.length > 1 && nextAddress !== line.address) {
+    const without = removeHostsMapping(model, lineIndex, hostnameIndex)
+    return addHostsMapping(without, nextHostname, nextAddress)
+  }
+
   const hostnames = line.hostnames.map((current, index) =>
     index === hostnameIndex ? { ...current, hostname: nextHostname } : current
   )
-  const nextLine = rebuildMappingLine({ ...line, hostnames })
+  const nextLine = rebuildMappingLine({ ...line, address: nextAddress, hostnames })
   const lines = model.lines.map((current, index) => (index === lineIndex ? nextLine : current))
   return { ...model, lines }
 }

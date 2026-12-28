@@ -165,8 +165,8 @@
         entries that were already there.
       </p>
       <ul>
-        <li><strong>Add domain</strong> appends <code>0.0.0.0 &lt;domain&gt;</code>.</li>
-        <li><strong>Edit</strong> updates an existing domain on the same line, keeping the address and any inline comment.</li>
+        <li><strong>Add domain</strong> writes <code>&lt;ip&gt; &lt;domain&gt;</code>, for example <code>127.0.0.1 example.com</code>. The IP field defaults to <code>127.0.0.1</code> and can be changed.</li>
+        <li><strong>Edit</strong> updates an existing IP and domain on the same line, keeping any inline comment.</li>
         <li><strong>Remove</strong> deletes that hostname. Comments, <code>localhost</code>, and unrelated lines stay in the file.</li>
         <li>Saving an add, edit, or remove requests UAC. Listing the file does not.</li>
         <li>Hosts add, edit, and remove use the same Undo/Redo toolbar and Ctrl+Z / Ctrl+Y shortcuts as the Brave blocklist. Undo and redo write the hosts file and request UAC again.</li>

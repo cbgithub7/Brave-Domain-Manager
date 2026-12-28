@@ -58,12 +58,14 @@ test.describe('hosts file tab (temp hosts file, no UAC)', () => {
     await page.getByRole('button', { name: 'Hosts file' }).click()
     await expect(page.getByText('localhost').first()).toBeVisible()
 
+    await expect(page.getByTitle('IP address to place ahead of the domain')).toHaveValue('127.0.0.1')
     await page.getByPlaceholder('example.com').fill('e2e-hosts.example')
     await page.getByRole('button', { name: 'Add domain' }).click()
-    await expect(page.locator('label', { hasText: 'e2e-hosts.example' })).toBeVisible()
+    await expect(page.locator('label', { hasText: '127.0.0.1' }).filter({ hasText: 'e2e-hosts.example' })).toBeVisible()
 
     const row = page.locator('li', { hasText: 'e2e-hosts.example' })
     await row.getByRole('button', { name: 'Edit' }).click()
+    await page.getByTitle('Edit this hosts IP').fill('127.0.0.1')
     await page.getByTitle('Edit this hosts domain').fill('e2e-hosts-renamed.example')
     await page.getByRole('button', { name: 'Save' }).click()
     await expect(page.locator('label', { hasText: 'e2e-hosts-renamed.example' })).toBeVisible()

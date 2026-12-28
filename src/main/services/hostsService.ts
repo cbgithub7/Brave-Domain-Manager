@@ -16,6 +16,7 @@ import {
   updateHostsMapping
 } from '@shared/hostsFile'
 import { validateDomain } from '@shared/domainValidation'
+import { validateIp } from '@shared/ipValidation'
 import type { UndoRedoResult } from '@shared/history-types'
 import { AppErrorException } from '../ipc/wrapHandler'
 import { runElevatedHostsWrite, type HostsWriteRunner } from './elevation/elevate'
@@ -37,62 +38,51 @@ export class HostsService {
     return { path: this.store.path, entries: listHostsEntries(model) }
   }
 
-  async addDomains(rawDomains: string[]): Promise<AddHostsResult> {
-    this.logger.log('userActivity', 'info', 'Add hosts domains requested', { count: rawDomains.length })
+  async addDomain(rawDomain: string, rawAddress: string): Promise<AddHostsResult> {
+    this.logger.log('userActivity', 'info', 'Add hosts domain requested', { domain: rawDomain, address: rawAddress })
+    const ip = validateIp(rawAddress)
+    if (!ip.valid) {
+      throw new AppErrorException('VALIDATION_ERROR', ip.reason)
+    }
+
     const before = await this.readContents()
-    let model = parseHostsFile(before)
+    const model = parseHostsFile(before)
     const skipped: AddHostsResult['skipped'] = []
-    const pending: string[] = []
-    const seenInBatch = new Set<string>()
-
-    for (const raw of rawDomains) {
-      const validation = validateDomain(raw)
-      if (!validation.valid) {
-        skipped.push({ domain: raw, reason: validation.reason })
-        continue
-      }
-
-      const cleaned = validation.cleaned
-      const key = cleaned.toLowerCase()
-      if (findHostname(model, cleaned) || seenInBatch.has(key)) {
-        skipped.push({ domain: cleaned, reason: 'Already present in the hosts file.' })
-        continue
-      }
-
-      seenInBatch.add(key)
-      pending.push(cleaned)
-      model = addHostsMapping(model, cleaned)
+    const validation = validateDomain(rawDomain)
+    if (!validation.valid) {
+      return { added: [], skipped: [{ domain: rawDomain, reason: validation.reason }], history: this.history.status() }
     }
 
-    if (pending.length === 0) {
-      return { added: [], skipped, history: this.history.status() }
+    const cleaned = validation.cleaned
+    if (findHostname(model, cleaned)) {
+      return {
+        added: [],
+        skipped: [{ domain: cleaned, reason: 'Already present in the hosts file.' }],
+        history: this.history.status()
+      }
     }
 
-    const after = serializeHostsFile(model)
+    const next = addHostsMapping(model, cleaned, ip.cleaned)
+    const after = serializeHostsFile(next)
     await this.saveContents(after)
-    this.recordHistory(
-      pending.length === 1 ? `Add ${pending[0]} to hosts` : `Add ${pending.length} hosts domains`,
-      after,
-      before
+    this.recordHistory(`Add ${cleaned} to hosts`, after, before)
+
+    const added = listHostsEntries(await this.readModel()).find(
+      (entry) => entry.hostname.toLowerCase() === cleaned.toLowerCase()
     )
-
-    const entries = listHostsEntries(await this.readModel())
-    const added = pending
-      .map((hostname) => entries.find((entry) => entry.hostname.toLowerCase() === hostname.toLowerCase()))
-      .filter((entry): entry is HostsEntry => entry !== undefined)
-
-    this.logger.log('audit', 'info', 'Hosts file domains added', { added: pending })
-    if (skipped.length > 0) {
-      this.logger.log('successError', 'warn', 'Some hosts domains skipped during add', { skipped })
-    }
-    return { added, skipped, history: this.history.status() }
+    this.logger.log('audit', 'info', 'Hosts file domain added', { domain: cleaned, address: ip.cleaned })
+    return { added: added ? [added] : [], skipped, history: this.history.status() }
   }
 
-  async updateDomain(id: string, rawDomain: string): Promise<UpdateHostsResult> {
+  async updateDomain(id: string, rawDomain: string, rawAddress: string): Promise<UpdateHostsResult> {
     this.logger.log('userActivity', 'info', 'Update hosts domain requested', { id })
     const validation = validateDomain(rawDomain)
     if (!validation.valid) {
       throw new AppErrorException('VALIDATION_ERROR', validation.reason)
+    }
+    const ip = validateIp(rawAddress)
+    if (!ip.valid) {
+      throw new AppErrorException('VALIDATION_ERROR', ip.reason)
     }
 
     const before = await this.readContents()
@@ -113,24 +103,22 @@ export class HostsService {
       }
     }
 
-    const next = updateHostsMapping(model, current.lineIndex, current.hostnameIndex, cleaned)
+    const next = updateHostsMapping(model, current.lineIndex, current.hostnameIndex, cleaned, ip.cleaned)
     const after = serializeHostsFile(next)
     await this.saveContents(after)
-    this.recordHistory(`Edit hosts ${current.hostname} to ${cleaned}`, after, before)
+    this.recordHistory(`Edit hosts ${current.hostname} to ${ip.cleaned} ${cleaned}`, after, before)
 
     const updated = listHostsEntries(await this.readModel()).find(
       (entry) =>
-        entry.lineIndex === current.lineIndex &&
-        entry.hostnameIndex === current.hostnameIndex &&
-        entry.hostname.toLowerCase() === cleaned.toLowerCase()
+        entry.hostname.toLowerCase() === cleaned.toLowerCase() && entry.address === ip.cleaned
     )
     if (!updated) {
       throw new AppErrorException('HOSTS_WRITE_ERROR', `Failed to update ${current.hostname}.`)
     }
 
     this.logger.log('audit', 'info', 'Hosts file domain updated', {
-      from: current.hostname,
-      to: cleaned
+      from: `${current.address} ${current.hostname}`,
+      to: `${ip.cleaned} ${cleaned}`
     })
     return { updated, history: this.history.status() }
   }

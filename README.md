@@ -68,9 +68,12 @@ the current mappings in `C:\Windows\System32\drivers\etc\hosts`.
 
 - **List** — every host mapping currently in the file, including `localhost`.
   Comments and unrelated lines stay in the file and are left unchanged.
-- **Add a domain** — appends `0.0.0.0 <domain>`. Approve the UAC prompt to save.
-- **Edit** — change a domain already in the file. The mapping is updated on the
-  same line, keeping its address and any inline comment.
+- **Add a domain** — enter an IP and a domain. The line is written as
+  `<ip> <domain>`, for example `127.0.0.1 example.com`. The IP field defaults
+  to `127.0.0.1` so blocking to the home address is the easy path. Approve the
+  UAC prompt to save.
+- **Edit** — change the IP and/or domain already in the file. The mapping is
+  updated on the same line, keeping any inline comment.
 - **Remove** — deletes that hostname. If it was the only name on the line, the
   line is removed. `localhost` and other protected loopback names cannot be
   edited or removed.
