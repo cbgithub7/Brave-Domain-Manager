@@ -4,6 +4,7 @@
 - [2. Installation](#2-installation)
 - [3. Getting Started](#3-getting-started)
 - [4. Managing Domain Entries](#4-managing-domain-entries)
+- [4a. Hosts File](#4a-hosts-file)
 - [5. Undo & Redo](#5-undo--redo)
 - [6. Backup & Restore](#6-backup--restore)
 - [7. Settings](#7-settings)
@@ -69,10 +70,10 @@ Launch **Brave Domain Manager** from the Start Menu. The app opens directly to
 the **Domain Management** tab, showing your currently blocked domains.
 
 You do not need to run the app as Administrator. It starts normally as a
-regular user; Windows will only prompt for elevation (UAC) at the moment you
-actually add or remove a domain, since writing to the registry is the only
-operation that needs admin rights. Just reading the current list, searching,
-or browsing Settings never requires elevation.
+regular user; Windows will only prompt for elevation (UAC) when you save a
+change that needs admin rights: adding or removing a Brave registry domain, or
+adding, editing, or removing a hosts-file mapping. Just reading either list,
+searching, or browsing Settings never requires elevation.
 
 ## 4. Managing Domain Entries
 
@@ -105,9 +106,29 @@ or browsing Settings never requires elevation.
 The "Search blocked domains…" field does fuzzy matching, so minor typos or
 partial names still find the right entry without needing an exact match.
 
+## 4a. Hosts File
+
+Open **Hosts file** in the sidebar. This tab is separate from the Brave
+registry blocklist and shows the current mappings in
+`C:\Windows\System32\drivers\etc\hosts`.
+
+- The list includes mappings already in the file, including `localhost`.
+- **Add domain** writes `<ip> <domain>`, for example `127.0.0.1 example.com`.
+  The IP field defaults to `127.0.0.1` and can be changed.
+- **Edit** updates an existing IP and domain on the same line, keeping any
+  inline comment.
+- **Remove** deletes that hostname only. Comments, `localhost`, and unrelated
+  lines are preserved. Protected loopback names cannot be edited or removed.
+- Saving an add, edit, or remove requests UAC, matching registry writes. Listing
+  the file does not.
+- Hosts add, edit, and remove are undoable through the same history toolbar
+  and Ctrl+Z / Ctrl+Y shortcuts as the Brave blocklist. Undo and redo write
+  the hosts file and request UAC again.
+
 ## 5. Undo & Redo
 
-Every add or remove is undoable:
+Every Brave blocklist add or remove, and every hosts-file add, edit, or
+remove, is undoable:
 
 - Use the **Undo**/**Redo** buttons in the toolbar, which show what action
   they'd affect.
@@ -116,10 +137,10 @@ Every add or remove is undoable:
   never interfere with normal text editing.
 
 Undo/redo history is per-session — it resets when you close the app. If the
-registry changes outside the app between an action and its undo (for
-example, another instance of the app, or a manual `regedit` edit touching the
-same entry), the app detects the conflict and refuses to overwrite it rather
-than silently clobbering the unrelated change.
+registry or hosts file changes outside the app between an action and its undo
+(for example, another instance of the app, a manual `regedit` edit, or a
+manual hosts-file edit), the app detects the conflict and refuses to overwrite
+it rather than silently clobbering the unrelated change.
 
 For anything you want to keep permanently, use Backup & Restore instead.
 
@@ -161,10 +182,10 @@ see [Building from source](#building-from-source) above.
 
 #### A UAC prompt appears when I add or remove a domain
 
-This is expected and by design — writing to the registry requires
-administrator rights, so the app requests elevation only for that specific
-action, not for the whole app. Declining the prompt cancels just that one
-add/remove; nothing else in the app is affected.
+This is expected and by design — writing to the registry or saving a hosts-file
+change requires administrator rights, so the app requests elevation only for
+that specific action, not for the whole app. Declining the prompt cancels just
+that one save; nothing else in the app is affected.
 
 #### My domain was rejected as invalid
 

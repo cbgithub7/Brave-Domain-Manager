@@ -19,9 +19,17 @@
 // on end-user machines. Revisit if build reproducibility across Node
 // versions becomes a concern.
 import { spawn } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { appBuilderPath } from 'app-builder-bin'
+
+const require = createRequire(import.meta.url)
+// electron-builder normally sets SZA_PATH to the bundled 7zip-bin executable
+// before invoking app-builder. This script calls app-builder directly, so
+// without SZA_PATH rcedit falls back to looking up `7za` on PATH — which
+// GitHub's windows-latest image does not provide.
+const { path7za } = require('7zip-bin')
 
 const root = join(import.meta.dirname, '..')
 const nodeBin = process.execPath
@@ -32,6 +40,14 @@ if (!existsSync(nodeBin)) {
   console.error('node binary not found at', nodeBin)
   process.exit(1)
 }
+
+if (!existsSync(path7za)) {
+  console.error('7zip-bin executable not found at', path7za)
+  process.exit(1)
+}
+
+// Match electron-builder: the packaged 7za binary is not always executable.
+chmodSync(path7za, 0o755)
 
 mkdirSync(helperDir, { recursive: true })
 copyFileSync(nodeBin, helperExe)
@@ -50,7 +66,8 @@ const rceditArgs = [
 
 await new Promise((resolve, reject) => {
   const child = spawn(appBuilderPath, ['rcedit', '--args', JSON.stringify(rceditArgs)], {
-    stdio: 'inherit'
+    stdio: 'inherit',
+    env: { ...process.env, SZA_PATH: path7za }
   })
   child.on('error', reject)
   child.on('exit', (code) => {

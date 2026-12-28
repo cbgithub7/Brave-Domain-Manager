@@ -35,6 +35,7 @@
       <p class="kicker">Using the app</p>
       <nav>
         <a href="#managing-domains">Managing Domains</a>
+        <a href="#hosts-file">Hosts File</a>
         <a href="#undo-redo">Undo &amp; Redo</a>
         <a href="#backup-restore">Backup &amp; Restore</a>
         <a href="#settings">Settings</a>
@@ -120,9 +121,9 @@
       </p>
       <div class="callout">
         <strong>No admin launch required.</strong> The app starts as a regular user; Windows only
-        prompts for elevation (UAC) at the moment you actually add or remove a domain, since writing
-        to the registry is the only operation that needs admin rights. Reading the list, searching,
-        and browsing Settings never require elevation.
+        prompts for elevation (UAC) when you save a change that needs admin rights: adding or
+        removing a Brave registry domain, or adding, editing, or removing a hosts-file mapping.
+        Reading either list, searching, and browsing Settings never require elevation.
       </div>
     </section>
 
@@ -156,19 +157,35 @@
       </p>
     </section>
 
+    <section id="hosts-file">
+      <h2>Hosts File</h2>
+      <p>
+        The <strong>Hosts file</strong> tab is separate from the Brave registry blocklist. It lists
+        the current mappings in <code>C:\Windows\System32\drivers\etc\hosts</code>, including
+        entries that were already there.
+      </p>
+      <ul>
+        <li><strong>Add domain</strong> writes <code>&lt;ip&gt; &lt;domain&gt;</code>, for example <code>127.0.0.1 example.com</code>. The IP field defaults to <code>127.0.0.1</code> and can be changed.</li>
+        <li><strong>Edit</strong> updates an existing IP and domain on the same line, keeping any inline comment.</li>
+        <li><strong>Remove</strong> deletes that hostname. Comments, <code>localhost</code>, and unrelated lines stay in the file.</li>
+        <li>Saving an add, edit, or remove requests UAC. Listing the file does not.</li>
+        <li>Hosts add, edit, and remove use the same Undo/Redo toolbar and Ctrl+Z / Ctrl+Y shortcuts as the Brave blocklist. Undo and redo write the hosts file and request UAC again.</li>
+      </ul>
+    </section>
+
     <section id="undo-redo">
       <h2>Undo &amp; Redo</h2>
-      <p>Every add or remove is undoable:</p>
+      <p>Every Brave blocklist add or remove, and every hosts-file add, edit, or remove, is undoable:</p>
       <ul>
         <li>Use the <strong>Undo</strong>/<strong>Redo</strong> buttons in the toolbar, which show what action they'd affect.</li>
         <li>Or use <strong>Ctrl+Z</strong> / <strong>Ctrl+Y</strong> (<strong>Ctrl+Shift+Z</strong> also works for redo). These are ignored while a text field has focus, so they never interfere with normal text editing.</li>
       </ul>
       <p>
-        History is per-session — it resets when you close the app. If the registry changes outside the
-        app between an action and its undo (another instance of the app, or a manual <code>regedit</code>
-        edit touching the same entry), the app detects the conflict and refuses to overwrite it rather
-        than silently clobbering the unrelated change. For anything you want to keep permanently, use
-        Backup &amp; Restore instead.
+        History is per-session — it resets when you close the app. If the registry or hosts file
+        changes outside the app between an action and its undo (another instance of the app, a manual
+        <code>regedit</code> edit, or a manual hosts-file edit), the app detects the conflict and
+        refuses to overwrite it rather than silently clobbering the unrelated change. For anything
+        you want to keep permanently, use Backup &amp; Restore instead.
       </p>
     </section>
 
@@ -228,7 +245,7 @@
 
       <details class="qa">
         <summary>A UAC prompt appears when I add or remove a domain</summary>
-        <p>Expected, by design — writing to the registry requires administrator rights, so the app requests elevation only for that specific action, not for the whole app. Declining the prompt cancels just that one add/remove.</p>
+        <p>Expected, by design — writing to the registry or saving a hosts-file change requires administrator rights, so the app requests elevation only for that specific action, not for the whole app. Declining the prompt cancels just that one save.</p>
       </details>
 
       <details class="qa">

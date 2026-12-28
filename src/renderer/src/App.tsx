@@ -7,6 +7,7 @@ import { FileImportPanel } from './features/domains/FileImportPanel'
 import { FeedbackLogProvider, useFeedbackLog } from './features/feedback/FeedbackLogContext'
 import { FeedbackLogPanel } from './features/feedback/FeedbackLogPanel'
 import { HistoryToolbar } from './features/history/HistoryToolbar'
+import { HostsFileTab } from './features/hosts/HostsFileTab'
 import { Inspector } from './features/shell/Inspector'
 import { Rail, type MainView } from './features/shell/Rail'
 import { SettingsTab, useSettings } from './features/settings/SettingsTab'
@@ -138,6 +139,7 @@ function AppContent(): JSX.Element {
           {activeView === 'domains' && (
             <DomainList refreshSignal={refreshSignal} onMutated={handleMutated} onCountChange={setDomainCount} />
           )}
+          {activeView === 'hosts' && <HostsFileTab refreshSignal={refreshSignal} onMutated={handleMutated} />}
           {activeView === 'import' && (
             <div className={`${styles.mainScroll} ${styles.viewPadded}`}>
               <FileImportPanel onCommitted={handleMutated} />

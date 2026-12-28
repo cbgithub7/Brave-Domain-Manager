@@ -6,15 +6,29 @@ import type { RegistryWriteEntry } from './elevation/elevate'
  *  elevated batch path. */
 export type DomainMutation = RegistryWriteEntry
 
-export interface HistoryAction {
+interface HistoryActionBase {
   id: string
   timestamp: number
   label: string
+}
+
+export interface RegistryHistoryAction extends HistoryActionBase {
+  kind: 'registry'
   /** The mutations that were actually applied (redo replays these). */
   apply: DomainMutation[]
   /** The inverse mutations that reverse this action (undo replays these). */
   invert: DomainMutation[]
 }
+
+export interface HostsHistoryAction extends HistoryActionBase {
+  kind: 'hosts'
+  /** Exact hosts-file contents after the action (redo writes these). */
+  applyContents: string
+  /** Exact hosts-file contents before the action (undo writes these). */
+  invertContents: string
+}
+
+export type HistoryAction = RegistryHistoryAction | HostsHistoryAction
 
 /**
  * Session-scoped undo/redo stack. Deliberately in-memory only (not
@@ -24,6 +38,10 @@ export interface HistoryAction {
  * action, so any history would have died with that process immediately;
  * here it just lives for the app's session, in the one long-lived main
  * process.
+ *
+ * Registry and hosts actions share this one stack so Undo/Redo and
+ * Ctrl+Z / Ctrl+Y always reverse the most recent change, whichever tab
+ * produced it.
  */
 export class HistoryService {
   private undoStack: HistoryAction[] = []

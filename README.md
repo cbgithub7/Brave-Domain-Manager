@@ -2,7 +2,8 @@
 
 A Windows desktop app for managing Brave browser's domain blocklist policy in the
 Windows registry — add, remove, search, undo/redo, and back up/restore blocked
-domains without hand-editing `regedit`.
+domains without hand-editing `regedit`. A separate **Hosts file** tab lists the
+current Windows hosts mappings and can add, edit, or remove domain entries.
 
 Built with Electron, React, and TypeScript. (An earlier PyQt5/PowerShell version
 existed prior to this rewrite; it's no longer part of this repo, but still
@@ -33,9 +34,9 @@ changes instead? See [Building from source](#building-from-source).
 4. Launch **Brave Domain Manager** from the Start Menu.
 
 You do **not** need to run the app as Administrator. It starts normally; Windows
-will only prompt for elevation (UAC) at the moment you actually add or remove a
-domain, since that's the only operation that needs admin rights to write to the
-registry.
+will only prompt for elevation (UAC) at the moment you save a change that needs
+admin rights: adding or removing a Brave registry domain, or adding, editing, or
+removing a hosts-file mapping. Reading either list does not require elevation.
 
 ### Requirements
 
@@ -60,13 +61,35 @@ registry.
 - **Search** — the "Search blocked domains…" field does fuzzy matching against
   the current list, so minor typos or partial names still find the right entry.
 
+### Hosts file
+
+The **Hosts file** tab is separate from the Brave registry blocklist. It shows
+the current mappings in `C:\Windows\System32\drivers\etc\hosts`.
+
+- **List** — every host mapping currently in the file, including `localhost`.
+  Comments and unrelated lines stay in the file and are left unchanged.
+- **Add a domain** — enter an IP and a domain. The line is written as
+  `<ip> <domain>`, for example `127.0.0.1 example.com`. The IP field defaults
+  to `127.0.0.1` so blocking to the home address is the easy path. Approve the
+  UAC prompt to save.
+- **Edit** — change the IP and/or domain already in the file. The mapping is
+  updated on the same line, keeping any inline comment.
+- **Remove** — deletes that hostname. If it was the only name on the line, the
+  line is removed. `localhost` and other protected loopback names cannot be
+  edited or removed.
+
+Hosts-file add, edit, and remove use the same Undo/Redo history as the Brave
+blocklist. Undoing or redoing a hosts change writes the hosts file and asks
+for administrator approval, the same way the original save did.
+
 ### Undo / Redo
 
-Every add or remove is undoable. Use the **Undo**/**Redo** buttons in the
-toolbar, or the keyboard shortcuts **Ctrl+Z** / **Ctrl+Y** (Ctrl+Shift+Z also
-works for redo). Shortcuts are ignored while a text field has focus, so they
-won't interfere with normal text editing. Undo/redo history is per-session (it
-resets when you close the app) — for permanent snapshots, use Backup & Restore.
+Every Brave blocklist add or remove, and every hosts-file add, edit, or
+remove, is undoable. Use the **Undo**/**Redo** buttons in the toolbar, or the
+keyboard shortcuts **Ctrl+Z** / **Ctrl+Y** (Ctrl+Shift+Z also works for redo).
+Shortcuts are ignored while a text field has focus, so they won't interfere
+with normal text editing. Undo/redo history is per-session (it resets when you
+close the app) — for permanent snapshots, use Backup & Restore.
 
 ### Backup & Restore
 

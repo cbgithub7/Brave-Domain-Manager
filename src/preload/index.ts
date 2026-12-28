@@ -2,6 +2,12 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import type { BackupExportResult, BackupImportResult, RestoreMode } from '@shared/backup-types'
 import type { AddDomainsResult, DomainEntry, RemoveDomainsResult, StagedDomain } from '@shared/domain-types'
+import type {
+  AddHostsResult,
+  HostsListResult,
+  RemoveHostsResult,
+  UpdateHostsResult
+} from '@shared/hosts-types'
 import type { HistoryStatus, UndoRedoResult } from '@shared/history-types'
 import { IPC, type IpcResult } from '@shared/ipc-contract'
 import type { AppSettings } from '@shared/settings-types'
@@ -32,6 +38,14 @@ const api = {
     pickFile: (): Promise<IpcResult<string | null>> => ipcRenderer.invoke(IPC.domains.pickFile),
     loadFileStaged: (filePath: string): Promise<IpcResult<StagedDomain[]>> =>
       ipcRenderer.invoke(IPC.domains.loadFileStaged, filePath)
+  },
+  hosts: {
+    list: (): Promise<IpcResult<HostsListResult>> => ipcRenderer.invoke(IPC.hosts.list),
+    add: (domain: string, address: string): Promise<IpcResult<AddHostsResult>> =>
+      ipcRenderer.invoke(IPC.hosts.add, domain, address),
+    update: (id: string, domain: string, address: string): Promise<IpcResult<UpdateHostsResult>> =>
+      ipcRenderer.invoke(IPC.hosts.update, id, domain, address),
+    remove: (ids: string[]): Promise<IpcResult<RemoveHostsResult>> => ipcRenderer.invoke(IPC.hosts.remove, ids)
   },
   history: {
     status: (): Promise<IpcResult<HistoryStatus>> => ipcRenderer.invoke(IPC.history.status),

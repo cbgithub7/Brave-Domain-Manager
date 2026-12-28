@@ -53,6 +53,43 @@ test.describe('domain management (fake registry, no UAC)', () => {
   })
 })
 
+test.describe('hosts file tab (temp hosts file, no UAC)', () => {
+  test('lists localhost, then add, edit, and remove a domain', async ({ page }) => {
+    await page.getByRole('button', { name: 'Hosts file' }).click()
+    await expect(page.getByText('localhost').first()).toBeVisible()
+
+    await expect(page.getByTitle('IP address to place ahead of the domain')).toHaveValue('127.0.0.1')
+    await page.getByPlaceholder('example.com').fill('e2e-hosts.example')
+    await page.getByRole('button', { name: 'Add domain' }).click()
+    await expect(page.locator('label', { hasText: '127.0.0.1' }).filter({ hasText: 'e2e-hosts.example' })).toBeVisible()
+
+    const row = page.locator('li', { hasText: 'e2e-hosts.example' })
+    await row.getByRole('button', { name: 'Edit' }).click()
+    await page.getByTitle('Edit this hosts IP').fill('127.0.0.1')
+    await page.getByTitle('Edit this hosts domain').fill('e2e-hosts-renamed.example')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.locator('label', { hasText: 'e2e-hosts-renamed.example' })).toBeVisible()
+
+    const renamed = page.locator('li', { hasText: 'e2e-hosts-renamed.example' })
+    await renamed.getByRole('button', { name: 'Remove' }).click()
+    await expect(page.locator('label', { hasText: 'e2e-hosts-renamed.example' })).toHaveCount(0)
+    await expect(page.getByText('localhost').first()).toBeVisible()
+  })
+
+  test('undo and redo a hosts add through the shared history toolbar', async ({ page }) => {
+    await page.getByRole('button', { name: 'Hosts file' }).click()
+    await page.getByPlaceholder('example.com').fill('e2e-hosts-undo.example')
+    await page.getByRole('button', { name: 'Add domain' }).click()
+    await expect(page.locator('label', { hasText: 'e2e-hosts-undo.example' })).toBeVisible()
+
+    await page.getByRole('button', { name: /^. Undo/ }).click()
+    await expect(page.locator('label', { hasText: 'e2e-hosts-undo.example' })).toHaveCount(0)
+
+    await page.getByRole('button', { name: /^. Redo/ }).click()
+    await expect(page.locator('label', { hasText: 'e2e-hosts-undo.example' })).toBeVisible()
+  })
+})
+
 test.describe('theme toggle', () => {
   test('switching to dark sets data-theme on the root element', async ({ page }) => {
     await page.getByRole('button', { name: 'Settings' }).click()
