@@ -38,6 +38,13 @@ function getHelperScriptPath(): string {
   return join(getResourcesDir(), 'helpers', 'registryWriteHelper.js')
 }
 
+function getHostsHelperScriptPath(): string {
+  return join(getResourcesDir(), 'helpers', 'hostsWriteHelper.js')
+}
+
+/** Injectable seam for hosts writes — tests write straight to a temp hosts file, no UAC. */
+export type HostsWriteRunner = (hostsPath: string, contents: string) => Promise<void>
+
 function psQuote(value: string): string {
   return `'${value.replace(/'/g, "''")}'`
 }
@@ -85,14 +92,31 @@ export async function runElevatedRegistryBatch(
   registryPath: string,
   entries: RegistryWriteEntry[]
 ): Promise<RegistryWriteEntryResult[]> {
+  const parsed = await runElevatedHelper(getHelperScriptPath(), { path: registryPath, entries })
+  return parsed.results ?? []
+}
+
+/**
+ * Writes the hosts file elevated. Same UAC path as registry writes: the app
+ * itself stays unelevated, and Start-Process -Verb RunAs is used only at
+ * save time. Listing/reading the hosts file does not go through this helper.
+ */
+export async function runElevatedHostsWrite(hostsPath: string, contents: string): Promise<void> {
+  await runElevatedHelper(getHostsHelperScriptPath(), { path: hostsPath, contents })
+}
+
+async function runElevatedHelper(
+  helperScriptPath: string,
+  payload: unknown
+): Promise<HelperResultFile> {
   const dir = await mkdtemp(join(tmpdir(), 'bdm-'))
   const payloadPath = join(dir, `payload-${randomUUID()}.json`)
   const resultPath = join(dir, `result-${randomUUID()}.json`)
 
   try {
-    await writeFile(payloadPath, JSON.stringify({ path: registryPath, entries }), 'utf-8')
+    await writeFile(payloadPath, JSON.stringify(payload), 'utf-8')
 
-    const psScript = buildElevationPsScript(getHelperExePath(), getHelperScriptPath(), payloadPath, resultPath)
+    const psScript = buildElevationPsScript(getHelperExePath(), helperScriptPath, payloadPath, resultPath)
 
     let exitCode = 0
     let stderr = ''
@@ -126,7 +150,7 @@ export async function runElevatedRegistryBatch(
         throw new AppErrorException('ELEVATION_FAILED', parsed.fatalError)
       }
       if (exitCode === 0) {
-        return parsed.results ?? []
+        return parsed
       }
     }
 
@@ -140,7 +164,7 @@ export async function runElevatedRegistryBatch(
       throw new AppErrorException('ELEVATION_FAILED', message)
     }
 
-    throw new AppErrorException('ELEVATION_FAILED', 'The registry helper did not produce a result.')
+    throw new AppErrorException('ELEVATION_FAILED', 'The elevated helper did not produce a result.')
   } catch (error) {
     if (error instanceof AppErrorException) throw error
     const message = error instanceof Error ? error.message : String(error)

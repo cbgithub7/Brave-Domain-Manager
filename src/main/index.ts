@@ -1,8 +1,11 @@
+import { writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { app, BrowserWindow } from 'electron'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
 import { registerBackupHandlers } from './ipc/handlers/backup'
 import { registerDomainsHandlers } from './ipc/handlers/domains'
+import { registerHostsHandlers } from './ipc/handlers/hosts'
 import { registerHistoryHandlers } from './ipc/handlers/history'
 import { registerSettingsHandlers } from './ipc/handlers/settings'
 import { registerUpdateHandlers } from './ipc/handlers/updates'
@@ -10,8 +13,11 @@ import { registerIpcHandlers } from './ipc/registerIpcHandlers'
 import { RegeditRsRegistryClient } from './services/regeditRsRegistryClient'
 import { FakeRegistryClient } from './testing/fakeRegistryClient'
 import { createFakeElevationRunner } from './testing/fakeElevationRunner'
+import { createFakeHostsWriteRunner } from './testing/fakeHostsWriteRunner'
 import { BackupService } from './services/backupService'
 import { DomainService } from './services/domainService'
+import { FsHostsFileStore, resolveHostsFilePath } from './services/hostsFileStore'
+import { HostsService } from './services/hostsService'
 import { HistoryService } from './services/historyService'
 import { AppLogger } from './services/logger/logger'
 import { SettingsStore } from './services/settingsStore'
@@ -45,8 +51,25 @@ app.whenReady().then(async () => {
   const domainService = new DomainService(registryClient, historyService, logger, runElevated)
   const backupService = new BackupService(domainService, logger)
 
+  // Reads stay unelevated. Writes go through UAC in production; NODE_ENV=test
+  // uses a temp hosts file and a direct writer so CI never needs admin.
+  const hostsPath = isTestMode
+    ? join(tmpdir(), `bdm-e2e-hosts-${process.pid}`)
+    : resolveHostsFilePath()
+  if (isTestMode) {
+    await writeFile(
+      hostsPath,
+      ['# Test hosts file', '127.0.0.1 localhost', '::1 localhost', ''].join('\n'),
+      'utf-8'
+    )
+  }
+  const hostsStore = new FsHostsFileStore(hostsPath)
+  const writeHosts = isTestMode ? createFakeHostsWriteRunner(hostsStore) : undefined
+  const hostsService = new HostsService(hostsStore, logger, writeHosts)
+
   registerIpcHandlers()
   registerDomainsHandlers(domainService)
+  registerHostsHandlers(hostsService)
   registerHistoryHandlers(domainService, historyService)
   registerBackupHandlers(backupService)
   registerSettingsHandlers(settingsStore, logger)

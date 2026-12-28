@@ -2,7 +2,8 @@
 
 A Windows desktop app for managing Brave browser's domain blocklist policy in the
 Windows registry — add, remove, search, undo/redo, and back up/restore blocked
-domains without hand-editing `regedit`.
+domains without hand-editing `regedit`. A separate **Hosts file** tab lists the
+current Windows hosts mappings and can add, edit, or remove domain entries.
 
 Built with Electron, React, and TypeScript. (An earlier PyQt5/PowerShell version
 existed prior to this rewrite; it's no longer part of this repo, but still
@@ -33,9 +34,9 @@ changes instead? See [Building from source](#building-from-source).
 4. Launch **Brave Domain Manager** from the Start Menu.
 
 You do **not** need to run the app as Administrator. It starts normally; Windows
-will only prompt for elevation (UAC) at the moment you actually add or remove a
-domain, since that's the only operation that needs admin rights to write to the
-registry.
+will only prompt for elevation (UAC) at the moment you save a change that needs
+admin rights: adding or removing a Brave registry domain, or adding, editing, or
+removing a hosts-file mapping. Reading either list does not require elevation.
 
 ### Requirements
 
@@ -59,6 +60,22 @@ registry.
   and click **Delete selected**.
 - **Search** — the "Search blocked domains…" field does fuzzy matching against
   the current list, so minor typos or partial names still find the right entry.
+
+### Hosts file
+
+The **Hosts file** tab is separate from the Brave registry blocklist. It shows
+the current mappings in `C:\Windows\System32\drivers\etc\hosts`.
+
+- **List** — every host mapping currently in the file, including `localhost`.
+  Comments and unrelated lines stay in the file and are left unchanged.
+- **Add a domain** — appends `0.0.0.0 <domain>`. Approve the UAC prompt to save.
+- **Edit** — change a domain already in the file. The mapping is updated on the
+  same line, keeping its address and any inline comment.
+- **Remove** — deletes that hostname. If it was the only name on the line, the
+  line is removed. `localhost` and other protected loopback names cannot be
+  edited or removed.
+
+Hosts-file changes are independent of the registry Undo/Redo history.
 
 ### Undo / Redo
 

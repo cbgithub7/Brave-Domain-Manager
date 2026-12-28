@@ -1,0 +1,45 @@
+export const HOSTS_BLOCK_ADDRESS = '0.0.0.0'
+
+export const DEFAULT_WINDOWS_HOSTS_PATH = 'C:\\Windows\\System32\\drivers\\etc\\hosts'
+
+export interface HostsEntry {
+  /** Stable within a single list snapshot: `${lineIndex}:${hostnameIndex}`. */
+  id: string
+  lineIndex: number
+  hostnameIndex: number
+  address: string
+  hostname: string
+  comment: string | null
+  /** True for localhost / loopback names this app will not edit or remove. */
+  protected: boolean
+  raw: string
+}
+
+export interface SkippedHostsDomain {
+  domain: string
+  reason: string
+}
+
+export interface AddHostsResult {
+  added: HostsEntry[]
+  skipped: SkippedHostsDomain[]
+}
+
+export interface FailedHostsMutation {
+  id: string
+  reason: string
+}
+
+export interface RemoveHostsResult {
+  removed: string[]
+  failed: FailedHostsMutation[]
+}
+
+export interface UpdateHostsResult {
+  updated: HostsEntry
+}
+
+export interface HostsListResult {
+  path: string
+  entries: HostsEntry[]
+}

@@ -2,7 +2,7 @@
   "name": "brave-domain-manager",
   "version": "0.1.2",
   "private": true,
-  "description": "Manage Brave browser's domain blocklist in the Windows registry.",
+  "description": "Manage Brave browser's domain blocklist in the Windows registry, and edit mappings in the Windows hosts file.",
   "main": "./out/main/index.js",
   "author": "cbgithub7",
   "license": "MIT",

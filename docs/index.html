@@ -35,6 +35,7 @@
       <p class="kicker">Using the app</p>
       <nav>
         <a href="#managing-domains">Managing Domains</a>
+        <a href="#hosts-file">Hosts File</a>
         <a href="#undo-redo">Undo &amp; Redo</a>
         <a href="#backup-restore">Backup &amp; Restore</a>
         <a href="#settings">Settings</a>
@@ -120,9 +121,9 @@
       </p>
       <div class="callout">
         <strong>No admin launch required.</strong> The app starts as a regular user; Windows only
-        prompts for elevation (UAC) at the moment you actually add or remove a domain, since writing
-        to the registry is the only operation that needs admin rights. Reading the list, searching,
-        and browsing Settings never require elevation.
+        prompts for elevation (UAC) when you save a change that needs admin rights: adding or
+        removing a Brave registry domain, or adding, editing, or removing a hosts-file mapping.
+        Reading either list, searching, and browsing Settings never require elevation.
       </div>
     </section>
 
@@ -154,6 +155,21 @@
         selected</strong> to remove several at once. The <strong>Search blocked domains…</strong> field
         does fuzzy matching, so minor typos or partial names still find the right entry.
       </p>
+    </section>
+
+    <section id="hosts-file">
+      <h2>Hosts File</h2>
+      <p>
+        The <strong>Hosts file</strong> tab is separate from the Brave registry blocklist. It lists
+        the current mappings in <code>C:\Windows\System32\drivers\etc\hosts</code>, including
+        entries that were already there.
+      </p>
+      <ul>
+        <li><strong>Add domain</strong> appends <code>0.0.0.0 &lt;domain&gt;</code>.</li>
+        <li><strong>Edit</strong> updates an existing domain on the same line, keeping the address and any inline comment.</li>
+        <li><strong>Remove</strong> deletes that hostname. Comments, <code>localhost</code>, and unrelated lines stay in the file.</li>
+        <li>Saving an add, edit, or remove requests UAC. Listing the file does not.</li>
+      </ul>
     </section>
 
     <section id="undo-redo">
@@ -228,7 +244,7 @@
 
       <details class="qa">
         <summary>A UAC prompt appears when I add or remove a domain</summary>
-        <p>Expected, by design — writing to the registry requires administrator rights, so the app requests elevation only for that specific action, not for the whole app. Declining the prompt cancels just that one add/remove.</p>
+        <p>Expected, by design — writing to the registry or saving a hosts-file change requires administrator rights, so the app requests elevation only for that specific action, not for the whole app. Declining the prompt cancels just that one save.</p>
       </details>
 
       <details class="qa">

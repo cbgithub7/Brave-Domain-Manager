@@ -3,7 +3,7 @@ import { Pill } from '../../components/Pill'
 import { UpdateBadge } from '../update/UpdateBadge'
 import styles from './Rail.module.css'
 
-export type MainView = 'domains' | 'import' | 'backup' | 'settings' | 'docs'
+export type MainView = 'domains' | 'hosts' | 'import' | 'backup' | 'settings' | 'docs'
 
 interface RailProps {
   active: MainView
@@ -29,6 +29,10 @@ export function Rail({ active, domainCount, onSelect, updateStatus, onUpdateClic
     <nav className={styles.rail} aria-label="Main navigation">
       <div className={styles.kicker}>Blocklist</div>
       {item('domains', 'Domains')}
+
+      <hr className={styles.divider} />
+      <div className={styles.kicker}>System</div>
+      {item('hosts', 'Hosts file')}
 
       <hr className={styles.divider} />
       <div className={styles.kicker}>Actions</div>

@@ -1,5 +1,5 @@
 // Channel names and result types shared verbatim by main, preload, and renderer.
-// Additional channel groups (domains, history, backup, settings, logs) are added
+// Additional channel groups (domains, hosts, history, backup, settings, logs) are added
 // in later phases as their services are built.
 
 export const IPC = {
@@ -19,6 +19,12 @@ export const IPC = {
     remove: 'domains:remove',
     pickFile: 'domains:pickFile',
     loadFileStaged: 'domains:loadFileStaged'
+  },
+  hosts: {
+    list: 'hosts:list',
+    add: 'hosts:add',
+    update: 'hosts:update',
+    remove: 'hosts:remove'
   },
   history: {
     status: 'history:status',
@@ -46,6 +52,8 @@ export type ErrorCode =
   | 'VALIDATION_ERROR'
   | 'REGISTRY_READ_ERROR'
   | 'REGISTRY_WRITE_ERROR'
+  | 'HOSTS_READ_ERROR'
+  | 'HOSTS_WRITE_ERROR'
   | 'ELEVATION_CANCELLED'
   | 'ELEVATION_FAILED'
   | 'FILE_PARSE_ERROR'
