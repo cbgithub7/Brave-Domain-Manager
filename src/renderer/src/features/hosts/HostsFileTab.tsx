@@ -2,12 +2,20 @@ import Fuse from 'fuse.js'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { HostsEntry } from '@shared/hosts-types'
 import { HOSTS_BLOCK_ADDRESS } from '@shared/hosts-types'
+import type { HistoryStatus } from '@shared/history-types'
 import { Button } from '../../components/Button'
 import { TextField } from '../../components/TextField'
 import { useFeedbackLog } from '../feedback/FeedbackLogContext'
 import styles from './HostsFileTab.module.css'
 
-export function HostsFileTab(): JSX.Element {
+interface HostsFileTabProps {
+  /** Bump this to force a refetch (e.g. after undo/redo). */
+  refreshSignal?: number
+  /** Called with the fresh history status after a successful add/edit/remove. */
+  onMutated?: (status: HistoryStatus) => void
+}
+
+export function HostsFileTab({ refreshSignal, onMutated }: HostsFileTabProps): JSX.Element {
   const [entries, setEntries] = useState<HostsEntry[] | null>(null)
   const [hostsPath, setHostsPath] = useState<string>('')
   const [error, setError] = useState<string | null>(null)
@@ -32,7 +40,7 @@ export function HostsFileTab(): JSX.Element {
 
   useEffect(() => {
     refresh()
-  }, [refresh])
+  }, [refresh, refreshSignal])
 
   const fuse = useMemo(
     () => new Fuse(entries ?? [], { keys: ['hostname', 'address'], threshold: 0.4 }),
@@ -64,6 +72,7 @@ export function HostsFileTab(): JSX.Element {
         setNewDomain('')
         feedback.push('success', `Added ${result.data.added[0].hostname} to the hosts file.`)
       }
+      onMutated?.(result.data.history)
       await refresh()
     } else {
       setError(result.error.message)
@@ -94,6 +103,7 @@ export function HostsFileTab(): JSX.Element {
       }
       setSelected(new Set())
       setEditingId(null)
+      onMutated?.(result.data.history)
       await refresh()
     } else {
       setError(result.error.message)
@@ -120,6 +130,7 @@ export function HostsFileTab(): JSX.Element {
     if (result.ok) {
       feedback.push('success', `Updated hosts entry to ${result.data.updated.hostname}.`)
       setEditingId(null)
+      onMutated?.(result.data.history)
       await refresh()
     } else {
       setError(result.error.message)

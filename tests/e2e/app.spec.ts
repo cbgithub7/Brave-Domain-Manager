@@ -73,6 +73,19 @@ test.describe('hosts file tab (temp hosts file, no UAC)', () => {
     await expect(page.locator('label', { hasText: 'e2e-hosts-renamed.example' })).toHaveCount(0)
     await expect(page.getByText('localhost').first()).toBeVisible()
   })
+
+  test('undo and redo a hosts add through the shared history toolbar', async ({ page }) => {
+    await page.getByRole('button', { name: 'Hosts file' }).click()
+    await page.getByPlaceholder('example.com').fill('e2e-hosts-undo.example')
+    await page.getByRole('button', { name: 'Add domain' }).click()
+    await expect(page.locator('label', { hasText: 'e2e-hosts-undo.example' })).toBeVisible()
+
+    await page.getByRole('button', { name: /^. Undo/ }).click()
+    await expect(page.locator('label', { hasText: 'e2e-hosts-undo.example' })).toHaveCount(0)
+
+    await page.getByRole('button', { name: /^. Redo/ }).click()
+    await expect(page.locator('label', { hasText: 'e2e-hosts-undo.example' })).toBeVisible()
+  })
 })
 
 test.describe('theme toggle', () => {

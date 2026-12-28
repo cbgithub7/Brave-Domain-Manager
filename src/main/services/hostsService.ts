@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type {
   AddHostsResult,
   HostsEntry,
@@ -15,14 +16,17 @@ import {
   updateHostsMapping
 } from '@shared/hostsFile'
 import { validateDomain } from '@shared/domainValidation'
+import type { UndoRedoResult } from '@shared/history-types'
 import { AppErrorException } from '../ipc/wrapHandler'
 import { runElevatedHostsWrite, type HostsWriteRunner } from './elevation/elevate'
+import type { HistoryService } from './historyService'
 import type { HostsFileStore } from './hostsFileStore'
 import type { AppLogger } from './logger/logger'
 
 export class HostsService {
   constructor(
     private readonly store: HostsFileStore,
+    private readonly history: HistoryService,
     private readonly logger: AppLogger,
     private readonly writeElevated: HostsWriteRunner = runElevatedHostsWrite
   ) {}
@@ -35,7 +39,8 @@ export class HostsService {
 
   async addDomains(rawDomains: string[]): Promise<AddHostsResult> {
     this.logger.log('userActivity', 'info', 'Add hosts domains requested', { count: rawDomains.length })
-    let model = await this.readModel()
+    const before = await this.readContents()
+    let model = parseHostsFile(before)
     const skipped: AddHostsResult['skipped'] = []
     const pending: string[] = []
     const seenInBatch = new Set<string>()
@@ -60,10 +65,17 @@ export class HostsService {
     }
 
     if (pending.length === 0) {
-      return { added: [], skipped }
+      return { added: [], skipped, history: this.history.status() }
     }
 
-    await this.save(model)
+    const after = serializeHostsFile(model)
+    await this.saveContents(after)
+    this.recordHistory(
+      pending.length === 1 ? `Add ${pending[0]} to hosts` : `Add ${pending.length} hosts domains`,
+      after,
+      before
+    )
+
     const entries = listHostsEntries(await this.readModel())
     const added = pending
       .map((hostname) => entries.find((entry) => entry.hostname.toLowerCase() === hostname.toLowerCase()))
@@ -73,7 +85,7 @@ export class HostsService {
     if (skipped.length > 0) {
       this.logger.log('successError', 'warn', 'Some hosts domains skipped during add', { skipped })
     }
-    return { added, skipped }
+    return { added, skipped, history: this.history.status() }
   }
 
   async updateDomain(id: string, rawDomain: string): Promise<UpdateHostsResult> {
@@ -83,7 +95,8 @@ export class HostsService {
       throw new AppErrorException('VALIDATION_ERROR', validation.reason)
     }
 
-    const model = await this.readModel()
+    const before = await this.readContents()
+    const model = parseHostsFile(before)
     const current = this.requireEntry(model, id)
     if (current.protected) {
       throw new AppErrorException(
@@ -101,7 +114,9 @@ export class HostsService {
     }
 
     const next = updateHostsMapping(model, current.lineIndex, current.hostnameIndex, cleaned)
-    await this.save(next)
+    const after = serializeHostsFile(next)
+    await this.saveContents(after)
+    this.recordHistory(`Edit hosts ${current.hostname} to ${cleaned}`, after, before)
 
     const updated = listHostsEntries(await this.readModel()).find(
       (entry) =>
@@ -117,16 +132,18 @@ export class HostsService {
       from: current.hostname,
       to: cleaned
     })
-    return { updated }
+    return { updated, history: this.history.status() }
   }
 
   async removeDomains(ids: string[]): Promise<RemoveHostsResult> {
     this.logger.log('userActivity', 'info', 'Remove hosts domains requested', { count: ids.length })
-    if (ids.length === 0) return { removed: [], failed: [] }
+    if (ids.length === 0) return { removed: [], failed: [], history: this.history.status() }
 
-    let model = await this.readModel()
+    const before = await this.readContents()
+    let model = parseHostsFile(before)
     const failed: RemoveHostsResult['failed'] = []
     const removed: string[] = []
+    const removedHostnames: string[] = []
 
     // Remove from the bottom of the file upward so earlier line indexes stay valid.
     const targets = ids
@@ -155,6 +172,7 @@ export class HostsService {
       try {
         model = removeHostsMapping(model, entry.lineIndex, entry.hostnameIndex)
         removed.push(entry.id)
+        removedHostnames.push(entry.hostname)
       } catch (error) {
         failed.push({
           id: entry.id,
@@ -164,14 +182,65 @@ export class HostsService {
     }
 
     if (removed.length > 0) {
-      await this.save(model)
+      const after = serializeHostsFile(model)
+      await this.saveContents(after)
+      this.recordHistory(
+        removedHostnames.length === 1
+          ? `Remove ${removedHostnames[0]} from hosts`
+          : `Remove ${removedHostnames.length} hosts domains`,
+        after,
+        before
+      )
       this.logger.log('audit', 'info', 'Hosts file domains removed', { removed })
     }
     if (failed.length > 0) {
       this.logger.log('successError', 'warn', 'Some hosts domains failed to remove', { failed })
     }
 
-    return { removed, failed }
+    return { removed, failed, history: this.history.status() }
+  }
+
+  async undo(): Promise<UndoRedoResult> {
+    const action = this.history.peekUndo()
+    if (!action) {
+      throw new AppErrorException('NOT_FOUND', 'Nothing to undo.')
+    }
+    if (action.kind !== 'hosts') {
+      throw new AppErrorException('UNKNOWN', 'The next undo action is not a hosts-file change.')
+    }
+
+    await this.assertContentsMatch(action.applyContents, `undo "${action.label}"`)
+    await this.saveContents(action.invertContents)
+    this.history.commitUndo()
+    this.logger.log('audit', 'info', 'Hosts undo applied', { label: action.label })
+    return { label: action.label, history: this.history.status() }
+  }
+
+  async redo(): Promise<UndoRedoResult> {
+    const action = this.history.peekRedo()
+    if (!action) {
+      throw new AppErrorException('NOT_FOUND', 'Nothing to redo.')
+    }
+    if (action.kind !== 'hosts') {
+      throw new AppErrorException('UNKNOWN', 'The next redo action is not a hosts-file change.')
+    }
+
+    await this.assertContentsMatch(action.invertContents, `redo "${action.label}"`)
+    await this.saveContents(action.applyContents)
+    this.history.commitRedo()
+    this.logger.log('audit', 'info', 'Hosts redo applied', { label: action.label })
+    return { label: action.label, history: this.history.status() }
+  }
+
+  private recordHistory(label: string, applyContents: string, invertContents: string): void {
+    this.history.push({
+      kind: 'hosts',
+      id: randomUUID(),
+      timestamp: Date.now(),
+      label,
+      applyContents,
+      invertContents
+    })
   }
 
   private requireEntry(model: ReturnType<typeof parseHostsFile>, id: string): HostsEntry {
@@ -182,22 +251,35 @@ export class HostsService {
     return entry
   }
 
-  private async readModel(): Promise<ReturnType<typeof parseHostsFile>> {
+  private async readContents(): Promise<string> {
     try {
-      const contents = await this.store.read()
-      return parseHostsFile(contents)
+      return await this.store.read()
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code
-      if (code === 'ENOENT') return parseHostsFile('')
+      if (code === 'ENOENT') return ''
       const message = error instanceof Error ? error.message : String(error)
       throw new AppErrorException('HOSTS_READ_ERROR', `Could not read the hosts file: ${message}`)
     }
   }
 
+  private async readModel(): Promise<ReturnType<typeof parseHostsFile>> {
+    return parseHostsFile(await this.readContents())
+  }
+
+  private async assertContentsMatch(expected: string, actionLabel: string): Promise<void> {
+    const current = await this.readContents()
+    if (current !== expected) {
+      throw new AppErrorException(
+        'HISTORY_CONFLICT',
+        `Can't ${actionLabel}: the hosts file changed outside this app.`
+      )
+    }
+  }
+
   /** Writes always go through the elevation runner — never store.write() in production. */
-  private async save(model: ReturnType<typeof parseHostsFile>): Promise<void> {
+  private async saveContents(contents: string): Promise<void> {
     try {
-      await this.writeElevated(this.store.path, serializeHostsFile(model))
+      await this.writeElevated(this.store.path, contents)
     } catch (error) {
       if (error instanceof AppErrorException) throw error
       const message = error instanceof Error ? error.message : String(error)

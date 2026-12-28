@@ -1,3 +1,5 @@
+import type { HistoryStatus } from './history-types'
+
 export const HOSTS_BLOCK_ADDRESS = '0.0.0.0'
 
 export const DEFAULT_WINDOWS_HOSTS_PATH = 'C:\\Windows\\System32\\drivers\\etc\\hosts'
@@ -23,6 +25,7 @@ export interface SkippedHostsDomain {
 export interface AddHostsResult {
   added: HostsEntry[]
   skipped: SkippedHostsDomain[]
+  history: HistoryStatus
 }
 
 export interface FailedHostsMutation {
@@ -33,10 +36,12 @@ export interface FailedHostsMutation {
 export interface RemoveHostsResult {
   removed: string[]
   failed: FailedHostsMutation[]
+  history: HistoryStatus
 }
 
 export interface UpdateHostsResult {
   updated: HostsEntry
+  history: HistoryStatus
 }
 
 export interface HostsListResult {

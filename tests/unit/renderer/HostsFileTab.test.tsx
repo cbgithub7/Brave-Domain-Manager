@@ -47,16 +47,29 @@ describe('HostsFileTab', () => {
           ok: true,
           data: {
             added: [{ ...listedEntries[1], id: '3:0', hostname: 'new-domain.com' }],
-            skipped: []
+            skipped: [],
+            history: { canUndo: true, canRedo: false, undoLabel: 'Add new-domain.com to hosts', redoLabel: null }
           }
         }),
         update: vi.fn().mockResolvedValue({
           ok: true,
-          data: { updated: { ...listedEntries[1], hostname: 'safe.example.com' } }
+          data: {
+            updated: { ...listedEntries[1], hostname: 'safe.example.com' },
+            history: {
+              canUndo: true,
+              canRedo: false,
+              undoLabel: 'Edit hosts ads.example.com to safe.example.com',
+              redoLabel: null
+            }
+          }
         }),
         remove: vi.fn().mockResolvedValue({
           ok: true,
-          data: { removed: ['2:0'], failed: [] }
+          data: {
+            removed: ['2:0'],
+            failed: [],
+            history: { canUndo: true, canRedo: false, undoLabel: 'Remove ads.example.com from hosts', redoLabel: null }
+          }
         })
       }
     } as never

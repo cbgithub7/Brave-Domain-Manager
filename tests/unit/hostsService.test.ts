@@ -2,6 +2,7 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { HistoryService } from '../../src/main/services/historyService'
 import { FsHostsFileStore } from '../../src/main/services/hostsFileStore'
 import { HostsService } from '../../src/main/services/hostsService'
 import { createFakeHostsWriteRunner } from '../../src/main/testing/fakeHostsWriteRunner'
@@ -12,15 +13,17 @@ const INITIAL = ['# keep me', '127.0.0.1 localhost', '0.0.0.0 old.example.com # 
 async function makeService(): Promise<{
   service: HostsService
   path: string
+  history: HistoryService
   writeElevated: ReturnType<typeof vi.fn>
 }> {
   const dir = await mkdtemp(join(tmpdir(), 'bdm-hosts-'))
   const path = join(dir, 'hosts')
   await writeFile(path, INITIAL, 'utf-8')
   const store = new FsHostsFileStore(path)
+  const history = new HistoryService()
   const writeElevated = vi.fn(createFakeHostsWriteRunner(store))
-  const service = new HostsService(store, createTestLogger(), writeElevated)
-  return { service, path, writeElevated }
+  const service = new HostsService(store, history, createTestLogger(), writeElevated)
+  return { service, path, history, writeElevated }
 }
 
 describe('HostsService', () => {
@@ -87,5 +90,44 @@ describe('HostsService', () => {
     expect(removed.removed).toEqual([])
     expect(removed.failed[0].reason).toMatch(/protected/)
     expect(ctx.writeElevated).not.toHaveBeenCalled()
+  })
+
+  it('records add/edit/remove on the shared history stack and undoes through the elevated writer', async () => {
+    const addResult = await ctx.service.addDomains(['added.example.com'])
+    expect(addResult.history.undoLabel).toBe('Add added.example.com to hosts')
+
+    const listed = await ctx.service.listEntries()
+    const added = listed.entries.find((entry) => entry.hostname === 'added.example.com')!
+    await ctx.service.updateDomain(added.id, 'edited.example.com')
+    expect(ctx.history.status().undoLabel).toBe('Edit hosts added.example.com to edited.example.com')
+
+    const afterEdit = await ctx.service.listEntries()
+    const edited = afterEdit.entries.find((entry) => entry.hostname === 'edited.example.com')!
+    await ctx.service.removeDomains([edited.id])
+    expect(ctx.history.status().undoLabel).toBe('Remove edited.example.com from hosts')
+
+    ctx.writeElevated.mockClear()
+    const undoRemove = await ctx.service.undo()
+    expect(undoRemove.label).toBe('Remove edited.example.com from hosts')
+    expect(ctx.writeElevated).toHaveBeenCalledTimes(1)
+    expect(await readFile(ctx.path, 'utf-8')).toContain('edited.example.com')
+
+    await ctx.service.undo()
+    expect(await readFile(ctx.path, 'utf-8')).toContain('added.example.com')
+    expect(await readFile(ctx.path, 'utf-8')).not.toContain('edited.example.com')
+
+    await ctx.service.undo()
+    expect(await readFile(ctx.path, 'utf-8')).toBe(INITIAL)
+    expect(ctx.history.status().canUndo).toBe(false)
+
+    await ctx.service.redo()
+    expect(await readFile(ctx.path, 'utf-8')).toContain('added.example.com')
+  })
+
+  it('refuses hosts undo when the file changed outside this app', async () => {
+    await ctx.service.addDomains(['added.example.com'])
+    await writeFile(ctx.path, `${INITIAL}# external edit\n`, 'utf-8')
+    await expect(ctx.service.undo()).rejects.toMatchObject({ code: 'HISTORY_CONFLICT' })
+    expect(await readFile(ctx.path, 'utf-8')).toContain('# external edit')
   })
 })

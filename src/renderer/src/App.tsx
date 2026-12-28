@@ -139,7 +139,7 @@ function AppContent(): JSX.Element {
           {activeView === 'domains' && (
             <DomainList refreshSignal={refreshSignal} onMutated={handleMutated} onCountChange={setDomainCount} />
           )}
-          {activeView === 'hosts' && <HostsFileTab />}
+          {activeView === 'hosts' && <HostsFileTab refreshSignal={refreshSignal} onMutated={handleMutated} />}
           {activeView === 'import' && (
             <div className={`${styles.mainScroll} ${styles.viewPadded}`}>
               <FileImportPanel onCommitted={handleMutated} />

@@ -65,12 +65,12 @@ app.whenReady().then(async () => {
   }
   const hostsStore = new FsHostsFileStore(hostsPath)
   const writeHosts = isTestMode ? createFakeHostsWriteRunner(hostsStore) : undefined
-  const hostsService = new HostsService(hostsStore, logger, writeHosts)
+  const hostsService = new HostsService(hostsStore, historyService, logger, writeHosts)
 
   registerIpcHandlers()
   registerDomainsHandlers(domainService)
   registerHostsHandlers(hostsService)
-  registerHistoryHandlers(domainService, historyService)
+  registerHistoryHandlers(domainService, hostsService, historyService)
   registerBackupHandlers(backupService)
   registerSettingsHandlers(settingsStore, logger)
   const mainWindow = createMainWindow()

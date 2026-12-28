@@ -93,6 +93,7 @@ export class DomainService {
 
     if (added.length > 0) {
       this.history.push({
+        kind: 'registry',
         id: randomUUID(),
         timestamp: Date.now(),
         label: added.length === 1 ? `Add ${added[0].domain}` : `Add ${added.length} domains`,
@@ -159,6 +160,7 @@ export class DomainService {
 
     if (removed.length > 0) {
       this.history.push({
+        kind: 'registry',
         id: randomUUID(),
         timestamp: Date.now(),
         label:
@@ -191,6 +193,9 @@ export class DomainService {
     if (!action) {
       throw new AppErrorException('NOT_FOUND', 'Nothing to undo.')
     }
+    if (action.kind !== 'registry') {
+      throw new AppErrorException('UNKNOWN', 'The next undo action is not a registry change.')
+    }
 
     await this.assertNoExternalConflict(action.invert, `undo "${action.label}"`)
 
@@ -209,6 +214,9 @@ export class DomainService {
     const action = this.history.peekRedo()
     if (!action) {
       throw new AppErrorException('NOT_FOUND', 'Nothing to redo.')
+    }
+    if (action.kind !== 'registry') {
+      throw new AppErrorException('UNKNOWN', 'The next redo action is not a registry change.')
     }
 
     await this.assertNoExternalConflict(action.apply, `redo "${action.label}"`)

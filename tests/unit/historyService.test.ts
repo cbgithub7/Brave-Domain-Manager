@@ -6,6 +6,7 @@ function makeAction(label: string): HistoryAction {
     id: label,
     timestamp: 0,
     label,
+    kind: 'registry',
     apply: [{ op: 'set', name: '1', value: label }],
     invert: [{ op: 'delete', name: '1' }]
   }

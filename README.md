@@ -75,15 +75,18 @@ the current mappings in `C:\Windows\System32\drivers\etc\hosts`.
   line is removed. `localhost` and other protected loopback names cannot be
   edited or removed.
 
-Hosts-file changes are independent of the registry Undo/Redo history.
+Hosts-file add, edit, and remove use the same Undo/Redo history as the Brave
+blocklist. Undoing or redoing a hosts change writes the hosts file and asks
+for administrator approval, the same way the original save did.
 
 ### Undo / Redo
 
-Every add or remove is undoable. Use the **Undo**/**Redo** buttons in the
-toolbar, or the keyboard shortcuts **Ctrl+Z** / **Ctrl+Y** (Ctrl+Shift+Z also
-works for redo). Shortcuts are ignored while a text field has focus, so they
-won't interfere with normal text editing. Undo/redo history is per-session (it
-resets when you close the app) — for permanent snapshots, use Backup & Restore.
+Every Brave blocklist add or remove, and every hosts-file add, edit, or
+remove, is undoable. Use the **Undo**/**Redo** buttons in the toolbar, or the
+keyboard shortcuts **Ctrl+Z** / **Ctrl+Y** (Ctrl+Shift+Z also works for redo).
+Shortcuts are ignored while a text field has focus, so they won't interfere
+with normal text editing. Undo/redo history is per-session (it resets when you
+close the app) — for permanent snapshots, use Backup & Restore.
 
 ### Backup & Restore
 

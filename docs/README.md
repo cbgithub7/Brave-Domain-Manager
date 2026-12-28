@@ -120,10 +120,14 @@ registry blocklist and shows the current mappings in
   lines are preserved. Protected loopback names cannot be edited or removed.
 - Saving an add, edit, or remove requests UAC, matching registry writes. Listing
   the file does not.
+- Hosts add, edit, and remove are undoable through the same history toolbar
+  and Ctrl+Z / Ctrl+Y shortcuts as the Brave blocklist. Undo and redo write
+  the hosts file and request UAC again.
 
 ## 5. Undo & Redo
 
-Every add or remove is undoable:
+Every Brave blocklist add or remove, and every hosts-file add, edit, or
+remove, is undoable:
 
 - Use the **Undo**/**Redo** buttons in the toolbar, which show what action
   they'd affect.
@@ -132,10 +136,10 @@ Every add or remove is undoable:
   never interfere with normal text editing.
 
 Undo/redo history is per-session — it resets when you close the app. If the
-registry changes outside the app between an action and its undo (for
-example, another instance of the app, or a manual `regedit` edit touching the
-same entry), the app detects the conflict and refuses to overwrite it rather
-than silently clobbering the unrelated change.
+registry or hosts file changes outside the app between an action and its undo
+(for example, another instance of the app, a manual `regedit` edit, or a
+manual hosts-file edit), the app detects the conflict and refuses to overwrite
+it rather than silently clobbering the unrelated change.
 
 For anything you want to keep permanently, use Backup & Restore instead.
 

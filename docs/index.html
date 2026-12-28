@@ -169,22 +169,23 @@
         <li><strong>Edit</strong> updates an existing domain on the same line, keeping the address and any inline comment.</li>
         <li><strong>Remove</strong> deletes that hostname. Comments, <code>localhost</code>, and unrelated lines stay in the file.</li>
         <li>Saving an add, edit, or remove requests UAC. Listing the file does not.</li>
+        <li>Hosts add, edit, and remove use the same Undo/Redo toolbar and Ctrl+Z / Ctrl+Y shortcuts as the Brave blocklist. Undo and redo write the hosts file and request UAC again.</li>
       </ul>
     </section>
 
     <section id="undo-redo">
       <h2>Undo &amp; Redo</h2>
-      <p>Every add or remove is undoable:</p>
+      <p>Every Brave blocklist add or remove, and every hosts-file add, edit, or remove, is undoable:</p>
       <ul>
         <li>Use the <strong>Undo</strong>/<strong>Redo</strong> buttons in the toolbar, which show what action they'd affect.</li>
         <li>Or use <strong>Ctrl+Z</strong> / <strong>Ctrl+Y</strong> (<strong>Ctrl+Shift+Z</strong> also works for redo). These are ignored while a text field has focus, so they never interfere with normal text editing.</li>
       </ul>
       <p>
-        History is per-session — it resets when you close the app. If the registry changes outside the
-        app between an action and its undo (another instance of the app, or a manual <code>regedit</code>
-        edit touching the same entry), the app detects the conflict and refuses to overwrite it rather
-        than silently clobbering the unrelated change. For anything you want to keep permanently, use
-        Backup &amp; Restore instead.
+        History is per-session — it resets when you close the app. If the registry or hosts file
+        changes outside the app between an action and its undo (another instance of the app, a manual
+        <code>regedit</code> edit, or a manual hosts-file edit), the app detects the conflict and
+        refuses to overwrite it rather than silently clobbering the unrelated change. For anything
+        you want to keep permanently, use Backup &amp; Restore instead.
       </p>
     </section>
 
